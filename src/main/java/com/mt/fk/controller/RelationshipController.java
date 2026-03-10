@@ -35,6 +35,7 @@ public class RelationshipController {
     private final RelationshipFinderService service;
     private final CustomQueryBuilderService queryBuilder;
     private final com.mt.fk.service.SmartJoinService smartJoinService;
+    private final com.mt.fk.service.CustomSmartJoinService customSmartJoinService;
 
     // ── 1. Analyze a single table ──────────────────────────────────────────────
 
@@ -257,6 +258,65 @@ public class RelationshipController {
                         request.getTables(),
                         request.getLimit(),
                         request.isExecute()));
+    }
+
+    // ── 10. Custom smart join — user-specified join type per table ───────────────
+
+    /**
+     * POST /api/relationships/custom-join
+     *
+     * Specify WHICH join type to use for each table individually.
+     * Join columns are auto-detected from column name patterns — no FK constraints
+     * needed.
+     *
+     * Request:
+     * {
+     * "baseTable": "tm_mm_item",
+     * "joins": [
+     * { "table": "tm_mm_item_type", "joinType": "LEFT" },
+     * { "table": "tm_mm_sub_category", "joinType": "INNER" },
+     * { "table": "tm_mm_main_category", "joinType": "FULL_OUTER" },
+     * { "table": "tm_mm_unit_of_measure","joinType": "RIGHT" }
+     * ],
+     * "selectColumns": ["tm_mm_item.ite_item_id", "tm_mm_item_type.itm_name"],
+     * "whereClause": "tm_mm_item.ite_active = true",
+     * "orderBy": "tm_mm_item.ite_item_id DESC",
+     * "limit": 10,
+     * "execute": true
+     * }
+     *
+     * joinType values: INNER | LEFT | RIGHT | FULL_OUTER | CROSS
+     *
+     * Override auto-detection by supplying onLeftColumn + onRightColumn in a join
+     * entry:
+     * { "table": "tm_mm_store", "joinType": "LEFT",
+     * "onLeftColumn": "itin_str_store_id", "onRightColumn": "str_store_id" }
+     *
+     * Response:
+     * {
+     * "generatedSql": "SELECT * FROM tm_mm_item\nLEFT JOIN tm_mm_item_type ON
+     * ...\nINNER JOIN ...",
+     * "joinSteps": [
+     * { "table": "TM_MM_ITEM_TYPE", "joinType": "LEFT",
+     * "onCondition": "tm_mm_item.ite_itm_item_type_id =
+     * tm_mm_item_type.itm_item_type_id",
+     * "detectionMethod": "AUTO_DETECTED", "warning": null }
+     * ],
+     * "rows": [...],
+     * "rowCount": 10,
+     * "executionTimeMs": 45,
+     * "error": null
+     * }
+     */
+    @PostMapping("/custom-join")
+    public ResponseEntity<?> customJoin(
+            @RequestBody com.mt.fk.service.CustomSmartJoinService.CustomJoinRequest request) {
+        log.info("Custom join: base={}, joins={}",
+                request.baseTable,
+                request.joins != null
+                        ? request.joins.stream().map(j -> j.table + "(" + j.joinType + ")").toList()
+                        : "none");
+        return ResponseEntity.ok(customSmartJoinService.execute(request));
     }
 
     // ── Global error handler ───────────────────────────────────────────────────
