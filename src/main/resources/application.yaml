@@ -1,0 +1,15 @@
+server:
+  port: 5645
+spring:
+  application:
+    name: fk
+  datasource:
+    url: jdbc:postgresql://192.168.6.12:5432/ocbis_prod_data
+    username: postgres
+    password: postgres
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=10,expireAfterWrite=10m
+    cache-names:
+      - schemaGraph
